@@ -89,6 +89,8 @@
   /* Stałe elementy: logo na górze, dopisek na dole; tekst etykiety wyśrodkowany między nimi. */
   .brand-logo { flex: none; margin-bottom: auto; line-height: 0; text-align: var(--align, center); }
   .brand-logo img { height: var(--logo-h, 5mm); max-width: 100%; object-fit: contain; }
+  .slot.brand-only { gap: 2.5mm; }
+  .slot.brand-only > * { margin: 0; }
   .brand-note {
     flex: none; margin-top: auto; line-height: 1.15; text-align: var(--align, center);
     font: var(--note-size, 6pt) Arial, Helvetica, sans-serif; color: #000;
@@ -133,6 +135,7 @@
     <div class="tabs">
       <button data-mode="csv">Z pliku CSV</button>
       <button data-mode="gen">Generator</button>
+      <button data-mode="fixed">Tylko logo i dopisek</button>
     </div>
 
     <div id="srcCsv">
@@ -178,6 +181,14 @@
       </div>
       <p class="hint" id="genModeHint"></p>
       <div class="samples" id="genSamples"></div>
+    </div>
+
+    <div id="srcFixed" hidden>
+      <div class="grid2">
+        <label class="field"><span>Liczba etykiet</span><input type="number" min="0" step="1" data-bind="fixed.count"></label>
+        <div class="field"><span>&nbsp;</span><button class="small" id="btnFixedSheet">Pełny arkusz</button></div>
+      </div>
+      <p class="hint">Etykiety bez danych: tylko logo i stały dopisek ustawione w sekcji „Tekst”.</p>
     </div>
   </section>
 
@@ -276,6 +287,7 @@ const LOGOS = {
 /* =====================================================================
    Stałe i ustawienia domyślne
    ===================================================================== */
+const int = (v, min) => Math.max(min, Math.round(Number(v) || 0));
 const PAGE = { w: 210, h: 297 };        // A4 w mm; musi zgadzać się z @page w CSS
 const MAX_LABELS = 10000;               // bezpiecznik dla generatora i CSV
 const KEYS = { state: 'labels.state.v1', presets: 'labels.presets.v1', calib: 'labels.calib.v1' };
@@ -314,12 +326,15 @@ const BUILTIN_PRESETS = [
     text: { font: 12, minFont: 6, pad: 4, align: 'center', bold: true },
   },
   {
-    // Ten sam arkusz z logo NCN i dopiskiem o źródle finansowania; numer projektu uzupełnić w polu „Stały dopisek”.
+    // Ten sam arkusz, etykieta bez danych: logo NCN i dopisek o źródle finansowania.
+    // Numer projektu zmienia się, więc uzupełnia się go w polu „Stały dopisek”.
+    // mode: preset może włączyć źródło treści; tu „Tylko logo i dopisek”.
     name: '3×7 · 70×42,3 mm · NCN (logo + numer projektu)',
+    mode: 'fixed',
     sheet: { cols: 3, rows: 7, mt: 0.45, mb: 0.45, ml: 0, mr: 0, gx: 0, gy: 0 },
     text: {
       font: 12, minFont: 6, pad: 4, align: 'center', bold: true,
-      logo: 'ncn', logoH: 5, note: 'Zakupiono ze środków projektu TUTAJ-MIEJSCE-NA-NUMER', noteFont: 6.5,
+      logo: 'ncn', logoH: 5, note: 'Zakupiono ze środków projektu TUTAJ-MIEJSCE-NA-NUMER', noteFont: 7,
     },
   },
 ];
@@ -335,6 +350,8 @@ const DEFAULTS = {
   startOffset: 0,
   copies: 1,
   frames: false,
+  dataMode: 'csv',                       // ostatnie źródło z danymi (csv/gen), wraca po zmianie presetu
+  fixed: { count: int(BUILTIN_PRESETS[0].sheet.cols, 1) * int(BUILTIN_PRESETS[0].sheet.rows, 1) },
   csv: { col: 0, header: true, delim: 'auto' },
   gen: {
     sep: '-',
@@ -364,7 +381,6 @@ const store = {
 /* =====================================================================
    Czyste funkcje: geometria, liczniki, CSV
    ===================================================================== */
-const int = (v, min) => Math.max(min, Math.round(Number(v) || 0));
 
 function labelSize(s) {
   const cols = int(s.cols, 1), rows = int(s.rows, 1);
@@ -477,6 +493,7 @@ const state = {
   sheet: { ...DEFAULTS.sheet, ...saved.sheet },
   text: { ...DEFAULTS.text, ...saved.text },
   csv: { ...DEFAULTS.csv, ...saved.csv },
+  fixed: { ...DEFAULTS.fixed, ...saved.fixed },
   gen: { ...DEFAULTS.gen, ...saved.gen },
   startOffset: 0,                                   // zawsze od zera po przeładowaniu
   calib: { dx: 0, dy: 0, ...store.get(KEYS.calib, {}) },
@@ -505,6 +522,10 @@ function csvRows() {
 
 function currentLabels() {
   if (state.mode === 'gen') return generateLabels(state.gen);
+  if (state.mode === 'fixed') {
+    const n = int(state.fixed.count, 0);
+    return { labels: Array(Math.min(n, MAX_LABELS)).fill(''), truncated: n > MAX_LABELS };
+  }
   const body = state.csv.header ? csvData.rows.slice(1) : csvData.rows;
   const labels = body.map(r => (r[state.csv.col] ?? '').trim()).filter(Boolean);
   return { labels: labels.slice(0, MAX_LABELS), truncated: labels.length > MAX_LABELS };
@@ -572,8 +593,10 @@ function render() {
       const left = s.ml + col * (w + s.gx) + state.calib.dx;
       const top = s.mt + row * (h + s.gy) + state.calib.dy;
       const text = labels[slot - offset];
-      html.push(`<div class="slot" style="left:${mm(left)};top:${mm(top)};width:${mm(w)};height:${mm(h)}">`
-        + (text !== undefined ? brandTop + `<div class="txt">${labelHtml(text)}</div>` + brandBottom : '') + '</div>');
+      html.push(`<div class="slot${state.mode === 'fixed' ? ' brand-only' : ''}" style="left:${mm(left)};top:${mm(top)};width:${mm(w)};height:${mm(h)}">`
+        + (text === undefined ? ''
+          : state.mode === 'fixed' ? brandTop + brandBottom
+          : brandTop + `<div class="txt">${labelHtml(text)}</div>` + brandBottom) + '</div>');
     }
     html.push('</div>');
   }
@@ -608,7 +631,10 @@ function autoShrink() {
 
 function renderInfo(total, unique, pages, overflow, truncated) {
   const parts = [];
-  if (!total) parts.push(state.mode === 'csv' ? 'Wczytaj plik CSV, aby zobaczyć etykiety.' : 'Dodaj klocki, aby wygenerować etykiety.');
+  if (!total) parts.push({ csv: 'Wczytaj plik CSV, aby zobaczyć etykiety.', gen: 'Dodaj klocki, aby wygenerować etykiety.',
+                          fixed: 'Podaj liczbę etykiet.' }[state.mode]);
+  else if (state.mode === 'fixed' && !LOGOS[state.text.logo] && !(state.text.note || '').trim())
+    parts.push(`${total} etykiet · <span class="warn">Brak logo i dopisku — ustaw je w sekcji „Tekst”.</span>`);
   else parts.push(`${total} etykiet${unique !== total ? ` (${unique} × ${int(state.copies, 1)} kopie)` : ''} · arkuszy: ${pages}`);
   if (overflow) parts.push(`<span class="warn">${overflow} etykiet nie mieści się nawet przy czcionce minimalnej (czerwone).</span>`);
   if (truncated) parts.push(`<span class="warn">Przycięto do ${MAX_LABELS} etykiet.</span>`);
@@ -656,13 +682,18 @@ document.querySelectorAll('[data-bind]').forEach(el => {
 /* ---------- tryb ---------- */
 function setMode(mode) {
   state.mode = mode;
+  if (mode !== 'fixed') state.dataMode = mode;
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   $('srcCsv').hidden = mode !== 'csv';
   $('srcGen').hidden = mode !== 'gen';
+  $('srcFixed').hidden = mode !== 'fixed';
   saveState();
   render();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+const fullSheet = () => int(state.sheet.cols, 1) * int(state.sheet.rows, 1);
+$('btnFixedSheet').addEventListener('click', () => { state.fixed.count = fullSheet(); syncInputs(); saveState(); render(); });
 
 /* ---------- CSV ---------- */
 function reparseCsv() {
@@ -788,7 +819,9 @@ function applyPreset(name) {
   state.preset = name;
   state.sheet = { ...DEFAULTS.sheet, ...p.sheet };
   state.text = { ...DEFAULTS.text, ...p.text };
-  syncInputs(); renderPresetSelect(); saveState(); render();
+  if (p.mode === 'fixed') state.fixed.count = fullSheet();
+  syncInputs(); renderPresetSelect();
+  setMode(p.mode || (state.mode === 'fixed' ? state.dataMode : state.mode));   // zapisuje stan i renderuje
 }
 
 $('presetSel').addEventListener('change', e => applyPreset(e.target.value));
@@ -799,7 +832,7 @@ $('btnPresetSave').addEventListener('click', () => {
   if (!name) return;
   if (isBuiltin(name)) { alert('Tej nazwy używa preset wbudowany — wybierz inną.'); return; }
   userPresets = userPresets.filter(p => p.name !== name);
-  userPresets.push({ name, sheet: { ...state.sheet }, text: { ...state.text } });
+  userPresets.push({ name, sheet: { ...state.sheet }, text: { ...state.text }, ...(state.mode === 'fixed' && { mode: 'fixed' }) });
   store.set(KEYS.presets, userPresets);
   state.preset = name;
   renderPresetSelect(); saveState();
@@ -831,7 +864,8 @@ $('filePreset').addEventListener('change', async e => {
     if (!valid.length) throw new Error('brak presetów');
     for (const p of valid) {
       userPresets = userPresets.filter(x => x.name !== p.name);
-      userPresets.push({ name: p.name, sheet: { ...DEFAULTS.sheet, ...p.sheet }, text: { ...DEFAULTS.text, ...p.text } });
+      userPresets.push({ name: p.name, sheet: { ...DEFAULTS.sheet, ...p.sheet }, text: { ...DEFAULTS.text, ...p.text },
+                         ...(p.mode === 'fixed' && { mode: 'fixed' }) });
     }
     store.set(KEYS.presets, userPresets);
     renderPresetSelect();
