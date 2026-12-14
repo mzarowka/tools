@@ -280,6 +280,13 @@ const BUILTIN_PRESETS = [
     sheet: { cols: 3, rows: 7, mt: 15.15, mb: 15.15, ml: 7.25, mr: 7.25, gx: 2.5, gy: 0 },
     text: { font: 12, minFont: 6, pad: 2, align: 'center', bold: true },
   },
+  {
+    // Etykiety na całą szerokość A4 (3 × 70 = 210 mm), bez odstępów; 7 × 42,3 = 296,1 mm, po 0,45 mm z góry i z dołu.
+    // Drukarka nie drukuje przy samej krawędzi, stąd większy margines wewnętrzny.
+    name: '3×7 · 70×42,3 mm · bez odstępów',
+    sheet: { cols: 3, rows: 7, mt: 0.45, mb: 0.45, ml: 0, mr: 0, gx: 0, gy: 0 },
+    text: { font: 12, minFont: 6, pad: 4, align: 'center', bold: true },
+  },
 ];
 
 const DEFAULTS = {
