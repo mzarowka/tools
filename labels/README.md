@@ -29,6 +29,19 @@ Opcja **Pomiń pierwsze N etykiet** pozwala dokończyć napoczęty arkusz.
 Preset **5×13 · 38×21,2 mm · bez odstępów** odpowiada arkuszowi używanemu w pracowni
 (etykiety stykają się, marginesy boczne 10 mm); sprawdzony wydrukiem 2026-11-07.
 
+## Logo i stały dopisek
+
+W sekcji **Tekst** można dodać logo (u góry każdej etykiety) i stały dopisek (u dołu), np. źródło
+finansowania. Oba są częścią presetu. Kolejne logotypy dodaje się jako wpis w stałej `LOGOS`
+w `index.html`.
+
+Zakładka **Tylko logo i dopisek** drukuje etykiety bez danych z CSV ani generatora: podajesz tylko
+liczbę etykiet (przycisk **Pełny arkusz**), a **Pomiń pierwsze N** pozwala dokończyć napoczęty arkusz.
+
+Preset **3×7 · 70×42,3 mm · NCN (logo + numer projektu)** od razu włącza tę zakładkę: logo
+Narodowego Centrum Nauki i dopisek „Zakupiono ze środków projektu …”. Numer projektu wpisz w polu
+**Stały dopisek**; dla projektu używanego częściej zapisz własny preset (**Zapisz jako…**).
+
 ## Plany
 
 - QR / kod kreskowy z treści etykiety.
